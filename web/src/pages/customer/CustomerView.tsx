@@ -152,7 +152,9 @@ export default function CustomerView() {
       panelSlots = el.slots.map((slot) => ({ elementId: el.id, slot }));
     }
   }
-  panelSlots.sort((a, b) => Number(b.slot.customerEditable) - Number(a.slot.customerEditable));
+  const SLOT_ORDER = ['front', 'panel', 'leaf', 'top', 'shelf', 'floor', 'walls', 'body', 'frame', 'legs', 'handles', 'handle'];
+  const rank = (id: string) => (SLOT_ORDER.indexOf(id) === -1 ? 50 : SLOT_ORDER.indexOf(id));
+  panelSlots.sort((a, b) => Number(b.slot.customerEditable) - Number(a.slot.customerEditable) || rank(a.slot.id) - rank(b.slot.id));
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-stone-200">
@@ -162,6 +164,7 @@ export default function CustomerView() {
         resolve={resolve}
         selectedId={selectedId}
         onSelect={(id) => {
+          if (id && !isSelectable(scene, id)) id = null;
           setSelectedId(id);
           if (id) {
             setShowTip(false);
@@ -226,7 +229,7 @@ export default function CustomerView() {
 
       {/* Slot panel: bottom sheet on mobile, side panel on desktop */}
       {selectedId && panelSlots.length > 0 && (
-        <div className="absolute inset-x-0 bottom-[76px] max-h-[58vh] overflow-y-auto rounded-t-3xl bg-white p-4 shadow-2xl sm:inset-x-auto sm:bottom-[88px] sm:end-3 sm:top-3 sm:max-h-none sm:w-[380px] sm:rounded-3xl">
+        <div className="absolute inset-x-0 bottom-[76px] max-h-[50vh] overflow-y-auto rounded-t-3xl bg-white p-4 shadow-2xl sm:inset-x-auto sm:bottom-[88px] sm:end-3 sm:top-3 sm:max-h-none sm:w-[380px] sm:rounded-3xl">
           <div className="mx-auto mb-2 h-1.5 w-10 rounded-full bg-stone-300 sm:hidden" />
           <div className="mb-3 flex items-center justify-between gap-2">
             <h2 className="text-lg font-semibold">{panelTitle}</h2>
@@ -392,4 +395,13 @@ function ApproveModal({
       </button>
     </Modal>
   );
+}
+
+/** Customers can only pick things that have at least one customer-editable slot. */
+function isSelectable(scene: PublicProject['scene'], id: string): boolean {
+  if (id.startsWith('room:')) {
+    const key = id.slice(5) as keyof typeof scene.room.surfaces;
+    return !!scene.room.surfaces[key]?.customerEditable;
+  }
+  return !!scene.elements.find((e) => e.id === id)?.slots.some((s) => s.customerEditable);
 }

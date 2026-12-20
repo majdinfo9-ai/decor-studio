@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { makeSlot } from '../../../../shared/elements';
 import { elementSlotArea, roomSurfaceArea } from '../../../../shared/geometry';
 import { formatSAR } from '../../../../shared/pricing';
@@ -15,6 +16,7 @@ interface Props {
 /** Allowed options per slot: materials, optional color narrowing, default, customer-editable, area override. */
 export function SlotConfig({ elementId, slot, surfaceKey }: Props) {
   const { t, n, lang } = useT();
+  const [open, setOpen] = useState(!slot?.default);
   const catalog = useEditor((s) => s.catalog);
   const scene = useEditor((s) => s.scene);
   const dispatch = useEditor((s) => s.dispatch);
@@ -72,7 +74,11 @@ export function SlotConfig({ elementId, slot, surfaceKey }: Props) {
   });
 
   return (
-    <details className="group rounded-xl ring-1 ring-stone-200 open:ring-stone-400" open={!slot.default}>
+    <details
+      className="group rounded-xl ring-1 ring-stone-200 open:ring-stone-400"
+      open={open}
+      onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}
+    >
       <summary className="flex cursor-pointer list-none items-center gap-2 p-2">
         <Swatch variant={defVar} size={28} />
         <div className="min-w-0 flex-1">

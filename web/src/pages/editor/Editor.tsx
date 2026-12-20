@@ -52,6 +52,11 @@ export default function Editor() {
   const canRedo = useEditor((s) => s.future.length > 0);
   const { undo, redo, select, begin, transient, init, setMeshInfo } = useEditor.getState();
 
+  // Selecting an element (by click or after adding it) brings its properties into view.
+  useEffect(() => {
+    if (selectedId) setTab((cur) => (cur === 'ai' || cur === 'photos' ? cur : 'props'));
+  }, [selectedId]);
+
   useEffect(() => {
     if (!user) return;
     Promise.all([

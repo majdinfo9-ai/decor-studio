@@ -106,10 +106,19 @@ describe('computePrice', () => {
     expect(res.subtotal).toBe(420);
   });
 
-  it('prices a slot with no material as zero and flags it', () => {
+  it('leaves out a slot with no material assigned (does not block approval)', () => {
     const panel = makeElement('wall_panel', 'p1');
     const res = computePrice(sceneWith([panel]), catalog, {}, 0.15);
-    expect(res.lines[0]!.price).toBe(0);
+    expect(res.lines).toHaveLength(0);
+    expect(res.total).toBe(0);
+  });
+
+  it('flags a slot whose default material was deactivated', () => {
+    const panel = makeElement('wall_panel', 'p1');
+    panel.slots[0]!.allowedMaterialIds = ['mat_oak'];
+    panel.slots[0]!.default = { materialId: 'mat_oak', variantId: catalog.variants.find((v) => v.material_id === 'mat_oak')!.id };
+    const cat: Catalog = { ...catalog, materials: catalog.materials.map((m) => (m.id === 'mat_oak' ? { ...m, active: false } : m)) };
+    const res = computePrice(sceneWith([panel]), cat, {}, 0.15);
     expect(res.lines[0]!.unavailable).toBe(true);
   });
 

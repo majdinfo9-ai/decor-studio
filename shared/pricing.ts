@@ -18,8 +18,10 @@ function line(
   element_ar: string,
   slot: Slot,
   areaM2: number,
-): PriceLine {
+): PriceLine | null {
   const sel = effectiveSelection(scene, catalog, selections, elementId, slot);
+  // A slot with no material at all (no designer default, no customer pick) is simply not priced.
+  if (!sel) return null;
   const material = sel ? catalog.materials.find((m) => m.id === sel.materialId) : undefined;
   const variant = sel ? catalog.variants.find((v) => v.id === sel.variantId) : undefined;
   const valid = !!material && !!variant && variant.material_id === material.id;
@@ -32,8 +34,8 @@ function line(
     slot_en: slot.name_en,
     slot_ar: slot.name_ar,
     areaM2,
-    materialId: sel?.materialId ?? null,
-    variantId: sel?.variantId ?? null,
+    materialId: sel.materialId,
+    variantId: sel.variantId,
     material_en: material?.name_en ?? '—',
     material_ar: material?.name_ar ?? '—',
     variant_en: variant?.name_en ?? '—',
@@ -51,11 +53,13 @@ export function computePrice(scene: Scene, catalog: Catalog, selections: Selecti
     const slot = room.surfaces[key];
     if (!slot) continue;
     const area = slot.areaM2 && slot.areaM2 > 0 ? slot.areaM2 : roomSurfaceArea(room, key);
-    lines.push(line(scene, catalog, selections, ROOM_ELEMENT_ID, room.name_en || 'Room', room.name_ar || 'الغرفة', slot, area));
+    const l = line(scene, catalog, selections, ROOM_ELEMENT_ID, room.name_en || 'Room', room.name_ar || 'الغرفة', slot, area);
+    if (l) lines.push(l);
   }
   for (const el of scene.elements) {
     for (const slot of el.slots) {
-      lines.push(line(scene, catalog, selections, el.id, el.name_en, el.name_ar, slot, elementSlotArea(el, slot)));
+      const l = line(scene, catalog, selections, el.id, el.name_en, el.name_ar, slot, elementSlotArea(el, slot));
+      if (l) lines.push(l);
     }
   }
   const subtotal = round2(lines.reduce((s, l) => s + l.price, 0));
@@ -68,6 +72,6 @@ export function formatSAR(amount: number, lang: 'en' | 'ar'): string {
     style: 'currency',
     currency: 'SAR',
     maximumFractionDigits: 2,
-    minimumFractionDigits: 0,
+    minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
   }).format(amount);
 }

@@ -48,11 +48,18 @@ function CameraRig({ scene, presetRef }: { scene: Scene; presetRef: React.Mutabl
   const go = useCallback(
     (p: CameraPreset, instant = false) => {
       const size = Math.max(b.sx, b.sz);
-      const target = new THREE.Vector3(b.cx, p === 'top' ? 0 : b.h * 0.38, b.cz);
+      const aspect = camera.aspect || 1;
+      const halfFov = ((camera.fov || 45) * Math.PI) / 360;
+      // distance so the room's diagonal fits horizontally and vertically
+      const radius = Math.hypot(b.sx, b.sz, b.h) / 2;
+      const fitFov = Math.min(halfFov, Math.atan(Math.tan(halfFov) * aspect));
+      const dist = (radius / Math.tan(fitFov)) * 0.82;
+      const target = new THREE.Vector3(b.cx, p === 'top' ? 0 : b.h * 0.35, b.cz);
       let pos: THREE.Vector3;
-      if (p === 'top') pos = new THREE.Vector3(b.cx, size * 2.1 + 2, b.cz + 0.001);
-      else if (p === 'front') pos = new THREE.Vector3(b.cx, b.h * 0.55, b.cz + b.sz * 0.5 + size * 0.95);
-      else pos = new THREE.Vector3(b.cx + size * 0.75, b.h + size * 0.75, b.cz + size * 1.05);
+      if (p === 'top') pos = new THREE.Vector3(b.cx, dist * 1.05 + b.h, b.cz + 0.001);
+      else if (p === 'front') pos = new THREE.Vector3(b.cx, b.h * 0.6, b.cz + dist);
+      else pos = target.clone().add(new THREE.Vector3(0.55, 0.72, 0.85).normalize().multiplyScalar(dist));
+      void size;
       if (instant || !controls) {
         camera.position.copy(pos);
         camera.lookAt(target);
@@ -80,6 +87,7 @@ function CameraRig({ scene, presetRef }: { scene: Scene; presetRef: React.Mutabl
   );
 
   presetRef.current = go;
+  if (typeof location !== 'undefined' && location.search.includes('debug')) (window as unknown as { __cam: unknown }).__cam = { camera, controls };
   const initialized = useRef(false);
   useEffect(() => {
     if (controls && !initialized.current) {
@@ -177,7 +185,7 @@ export const SceneView = forwardRef<SceneViewHandle, Props>(function SceneView(
   return (
     <div className={className ?? 'h-full w-full'}>
       <Canvas
-        shadows={shadows ? 'soft' : false}
+        shadows={shadows ? 'percentage' : false}
         dpr={[1, 2]}
         camera={{ fov: 45, near: 0.05, far: 200, position: [b.cx + 6, 6, b.cz + 6] }}
         gl={{ antialias: true, preserveDrawingBuffer: false }}

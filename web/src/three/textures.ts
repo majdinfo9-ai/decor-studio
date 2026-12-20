@@ -92,12 +92,14 @@ const proceduralPainters: Record<string, (hex: string) => HTMLCanvasElement> = {
     const n = makeNoise(7);
     const n2 = makeNoise(13);
     return paint(hex, (x, y) => {
-      // grain runs along v (vertical in texture space)
-      const warp = fbm(n, x, y, 3) * 1.6;
-      const rings = Math.sin((x * 22 + warp * 3) * Math.PI);
-      const fine = tileable(n2, x, y * 0.05, 120) * 0.5;
-      const pores = tileable(n2, x, y, 260) > 0.55 ? -0.06 : 0;
-      return 0.9 + rings * 0.07 + fine * 0.08 + warp * 0.05 + pores;
+      // straight-ish grain running along v (vertical in texture space)
+      const warp = fbm(n, x, y * 0.25, 2, 3);
+      const t = x * 9 + warp * 0.9;
+      const ring = t - Math.floor(t);
+      const late = Math.pow(Math.sin(ring * Math.PI), 6); // darker latewood bands
+      const fine = tileable(n2, x, y * 0.02, 140);
+      const pores = tileable(n2, x * 1.3, y, 300) > 0.6 ? -0.05 : 0;
+      return 0.97 - late * 0.12 + fine * 0.05 + warp * 0.04 + pores;
     });
   },
   marble: (hex) => {

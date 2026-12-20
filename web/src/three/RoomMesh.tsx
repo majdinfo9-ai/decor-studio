@@ -107,6 +107,7 @@ export function RoomMesh({ room, resolve, showCeiling = false, fadeWalls = true,
   );
 
   const groupRefs = useRef<(THREE.Group | null)[]>([]);
+  const extraRefs = useRef<(THREE.Group | null)[]>([]);
   const tmp = useMemo(() => new THREE.Vector3(), []);
 
   useFrame(({ camera }) => {
@@ -122,6 +123,8 @@ export function RoomMesh({ room, resolve, showCeiling = false, fadeWalls = true,
       m.opacity += (target - m.opacity) * 0.25;
       m.depthWrite = m.opacity > 0.95;
       g.visible = m.opacity > 0.02;
+      const ex = extraRefs.current[i];
+      if (ex) ex.visible = m.opacity > 0.6;
     });
   });
 
@@ -181,6 +184,11 @@ export function RoomMesh({ room, resolve, showCeiling = false, fadeWalls = true,
             />
           ))}
           {highlightSurface === 'walls' && wd.geo.map((g, j) => <SurfaceGlow key={`h${j}`} geometry={g} />)}
+          <group
+            ref={(el) => {
+              extraRefs.current[i] = el;
+            }}
+          >
           {wd.extras.map((x) => (
             <group key={x.id}>
               {x.frames.map((f, k) => (
@@ -189,6 +197,7 @@ export function RoomMesh({ room, resolve, showCeiling = false, fadeWalls = true,
               {x.glass && <mesh geometry={x.glass} material={glassMaterial} />}
             </group>
           ))}
+          </group>
         </group>
       ))}
     </group>
