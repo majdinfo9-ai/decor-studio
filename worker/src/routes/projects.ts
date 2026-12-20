@@ -9,6 +9,7 @@ import type { AppEnv } from '../env';
 import { requireAdmin, requireStaff } from '../lib/auth';
 import { uuid } from '../lib/crypto';
 import { loadSelections, parseScene, type ProjectRow } from '../lib/data';
+import { deleteFiles, putFile } from '../lib/storage';
 import { HttpError, parseJson } from '../lib/http';
 
 export const projectRoutes = new Hono<AppEnv>();
@@ -147,7 +148,7 @@ projectRoutes.get('/:id/approvals/:approvalId', async (c) => {
 projectRoutes.delete('/:id', requireAdmin, async (c) => {
   const row = await getProject(c.env.DB, c.req.param('id'));
   const photos = await c.env.DB.prepare('SELECT r2_key FROM project_photos WHERE project_id = ?').bind(row.id).all<{ r2_key: string }>();
-  if (photos.results.length) await c.env.BUCKET.delete(photos.results.map((p) => p.r2_key));
+  if (photos.results.length) await deleteFiles(c.env, photos.results.map((p) => p.r2_key));
   await c.env.DB.batch([
     c.env.DB.prepare('DELETE FROM project_selections WHERE project_id = ?').bind(row.id),
     c.env.DB.prepare('DELETE FROM project_photos WHERE project_id = ?').bind(row.id),
@@ -168,7 +169,7 @@ projectRoutes.post('/:id/photos', async (c) => {
   if (file.size > 8 * 1024 * 1024) throw new HttpError(413, 'file_too_large');
   const ext = file.type === 'image/webp' ? 'webp' : file.type === 'image/png' ? 'png' : 'jpg';
   const key = `photos/${row.id}/${uuid()}.${ext}`;
-  await c.env.BUCKET.put(key, await file.arrayBuffer(), { httpMetadata: { contentType: file.type } });
+  await putFile(c.env, key, await file.arrayBuffer(), file.type);
   const id = uuid();
   await c.env.DB.prepare('INSERT INTO project_photos (id, project_id, r2_key, caption) VALUES (?, ?, ?, ?)').bind(id, row.id, key, caption).run();
   return c.json({ id, r2_key: key, caption });
@@ -179,7 +180,7 @@ projectRoutes.delete('/:id/photos/:photoId', async (c) => {
     .bind(c.req.param('photoId'), c.req.param('id'))
     .first<{ r2_key: string }>();
   if (!p) throw new HttpError(404, 'not_found');
-  await c.env.BUCKET.delete(p.r2_key);
+  await deleteFiles(c.env, [p.r2_key]);
   await c.env.DB.prepare('DELETE FROM project_photos WHERE id = ?').bind(c.req.param('photoId')).run();
   return c.json({ ok: true });
 });

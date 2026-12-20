@@ -2,7 +2,8 @@ import type { Role } from '../../shared/types';
 
 export interface Env {
   DB: D1Database;
-  BUCKET: R2Bucket;
+  /** Optional: without it, files are stored in D1 (lib/storage.ts). */
+  BUCKET?: R2Bucket;
   ASSETS: Fetcher;
   ANTHROPIC_API_KEY?: string;
   AI_MODEL?: string;

@@ -3,6 +3,7 @@ import type { AppEnv } from '../env';
 import { requireStaff } from '../lib/auth';
 import { uuid } from '../lib/crypto';
 import { HttpError } from '../lib/http';
+import { getFile, putFile } from '../lib/storage';
 
 export const fileRoutes = new Hono<AppEnv>();
 
@@ -28,20 +29,18 @@ fileRoutes.post('/', requireStaff, async (c) => {
   const ext =
     kind === 'model' ? 'glb' : ({ 'image/webp': 'webp', 'image/png': 'png', 'image/jpeg': 'jpg', 'image/svg+xml': 'svg' } as Record<string, string>)[file.type];
   const key = `${kind}s/${uuid()}.${ext}`;
-  await c.env.BUCKET.put(key, await file.arrayBuffer(), {
-    httpMetadata: { contentType: kind === 'model' ? 'model/gltf-binary' : file.type },
-  });
+  await putFile(c.env, key, await file.arrayBuffer(), kind === 'model' ? 'model/gltf-binary' : file.type);
   return c.json({ key });
 });
 
 // Keys are random UUIDs, so they are not guessable; files are served publicly with long caching.
 fileRoutes.get('/:key{.+}', async (c) => {
   const key = c.req.param('key');
-  const obj = await c.env.BUCKET.get(key);
+  const obj = await getFile(c.env, key);
   if (!obj) return c.json({ error: 'not_found' }, 404);
   const headers = new Headers();
-  obj.writeHttpMetadata(headers);
-  headers.set('etag', obj.httpEtag);
+  headers.set('content-type', obj.contentType);
+  headers.set('etag', obj.etag);
   headers.set('cache-control', 'public, max-age=31536000, immutable');
   if (key.endsWith('.svg')) headers.set('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'");
   return new Response(obj.body, { headers });
