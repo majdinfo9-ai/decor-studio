@@ -28,7 +28,10 @@ export function AiChat({ placeholder, configured, onSend, onUndo, renderDraft, h
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
-  useEffect(() => endRef.current?.scrollIntoView({ behavior: 'smooth' }), [turns.length, busy]);
+  useEffect(() => {
+    // Braces matter: newer browsers return a Promise from scrollIntoView, which React would treat as a cleanup.
+    endRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [turns.length, busy]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();

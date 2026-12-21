@@ -3,7 +3,9 @@ import { useEffect, useState } from 'react';
 /** Numeric input that commits on blur/Enter (so typing "1." doesn't fight the value). */
 export function NumField({ label, value, onChange, step = 0.01, min, max, small }: { label: string; value: number; onChange: (v: number) => void; step?: number; min?: number; max?: number; small?: boolean }) {
   const [text, setText] = useState(String(round(value)));
-  useEffect(() => setText(String(round(value))), [value]);
+  useEffect(() => {
+    setText(String(round(value)));
+  }, [value]);
   const commit = () => {
     const v = Number(text);
     if (Number.isFinite(v) && v !== value && (min === undefined || v >= min) && (max === undefined || v <= max)) onChange(v);

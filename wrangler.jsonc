@@ -25,7 +25,7 @@
   "ai": { "binding": "AI" },
   "vars": {
     "AI_MODEL": "claude-sonnet-5-5",
-    "WORKERS_AI_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    "WORKERS_AI_MODEL": "@cf/openai/gpt-oss-120b",
     "AI_HOURLY_LIMIT_DESIGNER": "60",
     "AI_HOURLY_LIMIT_CUSTOMER": "20"
   },

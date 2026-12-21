@@ -170,6 +170,16 @@ const CUSTOMER_TOOLS: Tool[] = [
     },
   },
   {
+    name: 'set_selection_everywhere',
+    description:
+      'Change one kind of part (slotId, e.g. "front", "top", "handles", "body") to the same material and color on EVERY element that has it and allows that option. Use this whenever the customer talks about a kind of part in general ("the fronts", "the countertops", "all handles"). Returns which elements changed and which do not allow it.',
+    input_schema: {
+      type: 'object',
+      properties: { slotId: { type: 'string' }, materialId: { type: 'string' }, variantId: { type: 'string' } },
+      required: ['slotId', 'materialId', 'variantId'],
+    },
+  },
+  {
     name: 'explain_options',
     description: 'Get the allowed materials and colors (with prices) for every editable slot of an element. Use elementId "room" for floor/walls.',
     input_schema: { type: 'object', properties: { elementId: { type: 'string' } }, required: ['elementId'] },
@@ -254,9 +264,10 @@ The designer attached photos of the real room. Suggest the room shape and where 
 Measured dimensions given by the designer are the source of truth; use the photos only to infer the shape and opening positions. Say clearly that this is a draft suggestion to verify on site.`;
 
 const CUSTOMER_SYSTEM = `You are a friendly assistant helping a customer choose materials and colors for their custom furniture and room design.
-You can only change selections with set_customer_selection, and only to options listed as allowed for that slot. Never suggest or set anything outside the allowed options; if the customer asks for something not offered, say so politely and suggest the closest allowed option.
+You can only change selections with set_customer_selection or set_selection_everywhere, and only to options listed as allowed for that slot. Never suggest or set anything outside the allowed options; if the customer asks for something not offered, say so politely and suggest the closest allowed options, but do not apply a substitute until the customer agrees.
+When the customer refers to a kind of part in general (for example "the fronts", "the countertop", "all handles"), use set_selection_everywhere. Use set_customer_selection only when they point at one specific item.
 Use explain_options when you need details. Prices are in SAR per m² and exclude VAT.
-Reply briefly and warmly in the customer's language (Arabic or English). Refer to materials and colors by their names, never by ids.`;
+Reply briefly and warmly in the customer's language (Arabic or English). Refer to parts, materials and colors by their names, never by ids. Act with tools directly instead of describing what you are going to do.`;
 
 function customerSceneSummary(scene: Scene, catalog: Catalog, selections: Selections) {
   const describe = (elementId: string, name: string, slots: Slot[]) => ({
@@ -439,7 +450,7 @@ aiRoutes.post('/designer', requireStaff, async (c) => {
 
   let scene: Scene = b.scene;
   const actions: SceneAction[] = [];
-  const context = `Current scene (JSON):\n${JSON.stringify(designerSceneSummary(scene))}\n\nMaterial catalog (JSON):\n${JSON.stringify(catalogSummary(catalog))}\n\nDesigner request:`;
+  const context = `Current scene (JSON):\n${JSON.stringify(designerSceneSummary(scene))}\n\nMaterial catalog (JSON):\n${JSON.stringify(catalogSummary(catalog))}\n\nWrite your reply in ${b.lang === 'ar' ? 'Arabic (العربية)' : 'English'}.\n\nDesigner request:`;
   const system = DESIGNER_SYSTEM + (b.images?.length ? PHOTO_ADDENDUM : '');
   const { text, calls } = await runLoop(c.env, system, DESIGNER_TOOLS, toApiMessages(b.messages, context, b.images), (name, input) => {
     if (name === 'list_materials') {
@@ -477,12 +488,33 @@ aiRoutes.post('/customer/:code', async (c) => {
   const scene = parseScene(row);
   const selections: Selections = { ...saved, ...(b.selections ?? {}) };
   const changes: { elementId: string; slotId: string; materialId: string; variantId: string }[] = [];
-  const context = `Design options (JSON):\n${JSON.stringify(customerSceneSummary(scene, catalog, selections))}\n\nCustomer message:`;
+  const context = `Design options (JSON):\n${JSON.stringify(customerSceneSummary(scene, catalog, selections))}\n\nWrite your reply in ${b.lang === 'ar' ? 'Arabic (العربية)' : 'English'}. If the message names a kind of part in general (fronts, countertop, handles, body…), use set_selection_everywhere.\n\nCustomer message:`;
   const { text, calls } = await runLoop(c.env, CUSTOMER_SYSTEM, CUSTOMER_TOOLS, toApiMessages(b.messages, context), (name, input) => {
     if (name === 'explain_options') {
       const elementId = String((input as { elementId?: unknown })?.elementId ?? '');
       const info = customerSceneSummary(scene, catalog, selections).find((e) => e.elementId === elementId);
       return info ? { ok: true, result: JSON.stringify(info) } : { ok: false, result: 'Unknown element or nothing editable.' };
+    }
+    if (name === 'set_selection_everywhere') {
+      const p = z.object({ slotId: z.string(), materialId: z.string(), variantId: z.string() }).safeParse(input);
+      if (!p.success) return { ok: false, result: 'Invalid input.' };
+      const targets = [
+        ...(['floor', 'walls', 'ceiling'] as const).filter((k) => scene.room.surfaces[k]?.id === p.data.slotId).map(() => ROOM_ELEMENT_ID),
+        ...scene.elements.filter((e) => e.slots.some((sl) => sl.id === p.data.slotId)).map((e) => e.id),
+      ];
+      const changed: string[] = [];
+      const skipped: string[] = [];
+      for (const elementId of targets) {
+        const sel = { elementId, slotId: p.data.slotId, materialId: p.data.materialId, variantId: p.data.variantId };
+        // Same server-side guard as a single selection.
+        if (validateSelection(scene, catalog, elementId, p.data.slotId, sel).ok) {
+          selections[selectionKey(elementId, p.data.slotId)] = { materialId: sel.materialId, variantId: sel.variantId };
+          changes.push(sel);
+          changed.push(elementId);
+        } else skipped.push(elementId);
+      }
+      if (!changed.length) return { ok: false, result: 'No element allows that option for this part. Choose one of the allowed options.' };
+      return { ok: true, result: `changed on: ${changed.join(', ')}${skipped.length ? `; not allowed on: ${skipped.join(', ')}` : ''}` };
     }
     if (name === 'set_customer_selection') {
       const p = z.object({ elementId: z.string(), slotId: z.string(), materialId: z.string(), variantId: z.string() }).safeParse(input);

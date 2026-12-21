@@ -4,7 +4,7 @@
 // every Workers AI chat model accepts.
 import { HttpError } from './http';
 
-export const DEFAULT_WORKERS_AI_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+export const DEFAULT_WORKERS_AI_MODEL = '@cf/openai/gpt-oss-120b';
 
 export interface ToolDef {
   name: string;
@@ -98,11 +98,28 @@ export async function runWorkersAi(
       calls.push({ name: tc.name, input: tc.input, result: r.result, ok: r.ok });
       return `${tc.name}(${JSON.stringify(tc.input)}) -> ${r.ok ? '' : 'ERROR: '}${r.result}`;
     });
-    convo.push({ role: 'assistant', content: `Calling tools:\n${toolCalls.map((tc) => `${tc.name} ${JSON.stringify(tc.input)}`).join('\n')}` });
+    convo.push({ role: 'assistant', content: '(using tools)' });
     convo.push({
       role: 'user',
       content: `Tool results:\n${lines.join('\n')}\n\nFix any errors with another tool call if needed; otherwise reply to me with a short summary of what you did (no more tool calls).`,
     });
   }
-  return { text, calls };
+  return { text: cleanReply(text), calls };
+}
+
+/** Removes tool-call echoes (tool names, raw JSON) that small models sometimes put in their reply. */
+export function cleanReply(text: string): string {
+  const out = text
+    .replace(/\\n/g, '\n')
+    .split('\n')
+    .filter((l) => {
+      const t = l.trim();
+      if (/^(calling tools|tool results|\(using tools\))/i.test(t)) return false;
+      if (/^[a-z_]+\s*[({]/.test(t)) return false; // set_customer_selection {...}
+      if (/^[{[]/.test(t) && /"(elementId|slotId|materialId|variantId)"/.test(t)) return false;
+      return true;
+    })
+    .join('\n')
+    .trim();
+  return out;
 }

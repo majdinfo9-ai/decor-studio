@@ -20,3 +20,13 @@ describe('parseWorkersAiResponse', () => {
     expect(parseWorkersAiResponse({ response: 'Hello' })).toEqual({ text: 'Hello', toolCalls: [] });
   });
 });
+
+import { cleanReply } from './workersAi';
+describe('cleanReply', () => {
+  it('drops tool-call echoes and keeps the sentence', () => {
+    expect(cleanReply('Calling tools:\nset_customer_selection {"elementId":"el_1"}\nDone, the countertops are now black marble.')).toBe('Done, the countertops are now black marble.');
+  });
+  it('leaves normal text alone', () => {
+    expect(cleanReply('تم تغيير سطح العمل.')).toBe('تم تغيير سطح العمل.');
+  });
+});
