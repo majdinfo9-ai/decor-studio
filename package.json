@@ -1,0 +1,52 @@
+{
+  "name": "decor-studio",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c blue,green \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:api": "wrangler dev --port 8787",
+    "dev:web": "vite",
+    "build": "vite build",
+    "typecheck": "tsc -p tsconfig.web.json && tsc -p tsconfig.worker.json && tsc -p tsconfig.node.json",
+    "test": "vitest run",
+    "seed:gen": "tsx scripts/gen-seed.ts",
+    "db:migrate:local": "wrangler d1 migrations apply decor-studio --local",
+    "db:seed:local": "npm run seed:gen && wrangler d1 execute decor-studio --local --file seed/seed.sql",
+    "db:migrate:remote": "wrangler d1 migrations apply decor-studio --remote",
+    "db:seed:remote": "npm run seed:gen && wrangler d1 execute decor-studio --remote --file seed/seed.sql",
+    "setup:local": "npm run db:migrate:local && npm run db:seed:local",
+    "preview": "npm run build && wrangler dev --port 8787",
+    "deploy": "npm run typecheck && npm test && npm run build && wrangler deploy"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "hono": "^5.0.3",
+    "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.8",
+    "three": "^0.187.0",
+    "zod": "^4.6.7",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "concurrently": "^10.1.0",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.176.0"
+  }
+}

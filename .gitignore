@@ -1,0 +1,8 @@
+node_modules
+dist
+.wrangler
+.dev.vars
+seed/seed.sql
+*.log
+.DS_Store
+wrangler.preview.jsonc

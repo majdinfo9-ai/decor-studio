@@ -1,0 +1,36 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "decor-studio",
+  "main": "worker/src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "decor-studio",
+      "database_id": "1d17f24e-5db0-4c6f-8002-8954a02762fc",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Optional R2 bucket for uploads. Without it, files are kept in D1 (max ~1.9 MB each).
+  // To use R2: enable R2 in the dashboard, run `npx wrangler r2 bucket create decor-studio-files`, then uncomment:
+  // "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "decor-studio-files" }],
+  // Workers AI: free AI fallback used when the ANTHROPIC_API_KEY secret is not set.
+  "ai": { "binding": "AI" },
+  "vars": {
+    "AI_MODEL": "claude-sonnet-5-5",
+    "WORKERS_AI_MODEL": "@cf/openai/gpt-oss-120b",
+    "FLUX_MODEL": "@cf/black-forest-labs/flux-2-dev",
+    "GEMINI_IMAGE_MODEL": "gemini-2.5-flash-image",
+    "AI_RENDER_HOURLY_LIMIT": "6",
+    "AI_HOURLY_LIMIT_DESIGNER": "60",
+    "AI_HOURLY_LIMIT_CUSTOMER": "20"
+  },
+  "observability": { "enabled": true }
+}
