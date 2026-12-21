@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { computePrice, formatSAR } from '../../../../shared/pricing';
-import type { Catalog, ProjectStatus, Scene, Settings, Slot } from '../../../../shared/types';
+import { effectiveSelection } from '../../../../shared/selection';
+import type { Catalog, ProjectStatus, Scene, Selections, Settings, Slot } from '../../../../shared/types';
 import { LangToggle, Spinner, StatusBadge, useToast } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { useStaff } from '../../lib/auth';
@@ -15,6 +16,7 @@ import { PlanEditor } from './PlanEditor';
 import { PropertiesPanel } from './PropertiesPanel';
 import { RoomPanel } from './RoomPanel';
 import { ShareModal } from './ShareModal';
+import { CustomerChoicesContext } from './customerChoices';
 import { useEditor } from './store';
 
 type Tab = 'room' | 'library' | 'props' | 'photos' | 'ai';
@@ -45,6 +47,8 @@ export default function Editor() {
   const [aiConfigured, setAiConfigured] = useState<boolean | null>(null);
   const [aiPhotos, setAiPhotos] = useState(false);
   const [canRender, setCanRender] = useState(false);
+  const [selections, setSelections] = useState<Selections>({});
+  const [showCustomer, setShowCustomer] = useState(true);
   const viewRef = useRef<SceneViewHandle>(null);
   const aiRef = useRef<AiPanelHandle>(null);
 
@@ -64,7 +68,7 @@ export default function Editor() {
   useEffect(() => {
     if (!user) return;
     Promise.all([
-      api<{ project: ProjectDetail; photos: Photo[] }>(`/projects/${projectId}`),
+      api<{ project: ProjectDetail; photos: Photo[]; selections: Selections }>(`/projects/${projectId}`),
       api<{ catalog: Catalog }>('/catalog'),
       api<{ settings: Settings }>('/settings'),
     ])
@@ -72,6 +76,7 @@ export default function Editor() {
         init(p.project.id, p.project.scene, p.project.status === 'approved', c.catalog);
         setProject(p.project);
         setPhotos(p.photos);
+        setSelections(p.selections ?? {});
         setSettings(s.settings);
       })
       .catch(() => toast(t('error'), 'error'));
@@ -85,6 +90,24 @@ export default function Editor() {
       .then((r) => setCanRender(!!r.engine))
       .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectId, user]);
+
+  // Keep the customer's choices and the approval status in sync while the editor is open.
+  useEffect(() => {
+    if (!user) return;
+    const id = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      api<{ project: ProjectDetail; selections: Selections }>(`/projects/${projectId}`)
+        .then((p) => {
+          setSelections((cur) => (JSON.stringify(cur) === JSON.stringify(p.selections) ? cur : p.selections));
+          setProject((cur) => (cur && cur.status !== p.project.status ? { ...cur, status: p.project.status } : cur));
+          const st = useEditor.getState();
+          const approved = p.project.status === 'approved';
+          if (st.locked !== approved) useEditor.setState({ locked: approved });
+        })
+        .catch(() => {});
+    }, 10000);
+    return () => clearInterval(id);
   }, [projectId, user]);
 
   // Debounced autosave
@@ -145,14 +168,15 @@ export default function Editor() {
   }, [undo, redo, select, selectedId]);
 
   const resolve = useCallback(
-    (_elementId: string, slot: Slot) => {
-      if (!catalog || !slot.default) return null;
-      return catalog.variants.find((v) => v.id === slot.default!.variantId) ?? null;
+    (elementId: string, slot: Slot) => {
+      if (!catalog) return null;
+      const sel = showCustomer ? effectiveSelection(scene, catalog, selections, elementId, slot) : slot.default;
+      return sel ? (catalog.variants.find((v) => v.id === sel.variantId) ?? null) : null;
     },
-    [catalog],
+    [catalog, scene, selections, showCustomer],
   );
 
-  const price = useMemo(() => (catalog && settings ? computePrice(scene, catalog, {}, settings.vat_rate) : null), [scene, catalog, settings]);
+  const price = useMemo(() => (catalog && settings ? computePrice(scene, catalog, showCustomer ? selections : {}, settings.vat_rate) : null), [scene, catalog, settings, selections, showCustomer]);
 
   if (!user || !project || !catalog) return <Spinner label={t('loading')} />;
 
@@ -176,6 +200,7 @@ export default function Editor() {
   ];
 
   return (
+    <CustomerChoicesContext.Provider value={selections}>
     <div className="flex h-full flex-col bg-stone-100">
       <header className="flex flex-wrap items-center gap-2 border-b border-stone-200 bg-white px-3 py-2">
         <Link to="/admin/projects" className="btn-ghost btn-sm">
@@ -208,6 +233,16 @@ export default function Editor() {
               {t('view2d')}
             </button>
           </div>
+          {Object.keys(selections).length > 0 && (
+            <div className="flex rounded-lg bg-amber-50 p-0.5 ring-1 ring-amber-200">
+              <button className={`rounded-md px-3 py-1 text-xs font-medium ${showCustomer ? 'bg-white shadow' : ''}`} onClick={() => setShowCustomer(true)}>
+                {t('customerChoices')} ({Object.keys(selections).length})
+              </button>
+              <button className={`rounded-md px-3 py-1 text-xs font-medium ${!showCustomer ? 'bg-white shadow' : ''}`} onClick={() => setShowCustomer(false)}>
+                {t('designDefaults')}
+              </button>
+            </div>
+          )}
           {view === '3d' && (
             <>
               <button className="btn-ghost btn-sm" onClick={() => viewRef.current?.setPreset('overview')}>
@@ -321,5 +356,6 @@ export default function Editor() {
       />
       <ShareModal open={shareOpen} onClose={() => setShareOpen(false)} code={project.code} />
     </div>
+    </CustomerChoicesContext.Provider>
   );
 }

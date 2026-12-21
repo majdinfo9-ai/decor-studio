@@ -1,10 +1,13 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { makeSlot } from '../../../../shared/elements';
 import { elementSlotArea, roomSurfaceArea } from '../../../../shared/geometry';
 import { formatSAR } from '../../../../shared/pricing';
+import { effectiveSelection } from '../../../../shared/selection';
+import { selectionKey } from '../../../../shared/types';
 import type { Slot, SurfaceKey } from '../../../../shared/types';
 import { Swatch } from '../../components/Swatch';
 import { useT } from '../../lib/i18n';
+import { CustomerChoicesContext } from './customerChoices';
 import { useEditor } from './store';
 
 interface Props {
@@ -22,6 +25,7 @@ export function SlotConfig({ elementId, slot, surfaceKey }: Props) {
   const dispatch = useEditor((s) => s.dispatch);
   const mutate = useEditor((s) => s.mutate);
   const locked = useEditor((s) => s.locked);
+  const choices = useContext(CustomerChoicesContext);
   if (!catalog) return null;
 
   if (!slot) {
@@ -46,6 +50,11 @@ export function SlotConfig({ elementId, slot, surfaceKey }: Props) {
   const defMat = slot.default ? catalog.materials.find((m) => m.id === slot.default!.materialId) : null;
   const defVar = slot.default ? catalog.variants.find((v) => v.id === slot.default!.variantId) : null;
   const linePrice = defMat && defVar ? area * (defMat.base_price_per_m2 + defVar.price_modifier_per_m2) : 0;
+
+  const custSel =
+    choices[selectionKey(elementId, slot.id)] ? effectiveSelection(scene, catalog, choices, elementId, slot) : null;
+  const custVar = custSel && custSel.variantId !== slot.default?.variantId ? catalog.variants.find((v) => v.id === custSel.variantId) : null;
+  const custMat = custVar ? catalog.materials.find((m) => m.id === custVar.material_id) : null;
 
   const setAllowed = (materialIds: string[], variantIds: string[] | null) =>
     dispatch({ type: 'set_allowed_options', input: { elementId, slotId: slot.id, allowedMaterialIds: materialIds, allowedVariantIds: variantIds } });
@@ -86,6 +95,12 @@ export function SlotConfig({ elementId, slot, surfaceKey }: Props) {
           <div className="truncate text-xs text-stone-500">
             {defMat ? `${n(defMat)} / ${n(defVar)}` : '—'} · {area.toFixed(2)} m² · {formatSAR(linePrice, lang)}
           </div>
+          {custVar && custMat && (
+            <div className="mt-0.5 flex items-center gap-1 truncate text-xs font-medium text-amber-700">
+              <Swatch variant={custVar} size={14} />
+              {t('customerChose')}: {n(custMat)} / {n(custVar)}
+            </div>
+          )}
         </div>
         <span className={`chip ${slot.customerEditable ? 'bg-emerald-100 text-emerald-800' : ''}`}>
           {slot.allowedMaterialIds.length}

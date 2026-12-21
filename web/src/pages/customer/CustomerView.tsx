@@ -82,9 +82,35 @@ export default function CustomerView() {
     [scene, catalog, selections, settings],
   );
 
+  // Keep the page in sync with the designer (scene changes, approval/reopen) without clobbering
+  // a choice the customer is still saving.
+  const pendingSaves = useRef(0);
+  const lastLocalEdit = useRef(0);
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      const started = Date.now();
+      api<{ project: PublicProject }>(`/public/projects/${encodeURIComponent(code)}`)
+        .then(({ project: p }) => {
+          setProject((cur) => {
+            if (!cur) return cur;
+            const same = cur.status === p.status && JSON.stringify(cur.scene) === JSON.stringify(p.scene) && JSON.stringify(cur.approval) === JSON.stringify(p.approval);
+            return same ? cur : { ...cur, status: p.status, scene: p.scene, approval: p.approval };
+          });
+          if (pendingSaves.current === 0 && lastLocalEdit.current < started) {
+            setSelections((cur) => (JSON.stringify(cur) === JSON.stringify(p.selections) ? cur : p.selections));
+          }
+        })
+        .catch(() => {});
+    }, 10000);
+    return () => clearInterval(id);
+  }, [code]);
+
   const saveSelection = useCallback(
     async (elementId: string, slotId: string, sel: SelectionRef | null) => {
       setSaving((s) => s + 1);
+      pendingSaves.current++;
+      lastLocalEdit.current = Date.now();
       try {
         if (sel) await api(`/public/projects/${code}/selections`, { method: 'PUT', body: { elementId, slotId, ...sel } });
         else await api(`/public/projects/${code}/selections`, { method: 'DELETE', body: { elementId, slotId } });
@@ -92,6 +118,8 @@ export default function CustomerView() {
         toast(t('error'), 'error');
       } finally {
         setSaving((s) => s - 1);
+        pendingSaves.current--;
+        lastLocalEdit.current = Date.now();
       }
     },
     [code, toast, t],
@@ -111,10 +139,15 @@ export default function CustomerView() {
   };
   const resetAll = async () => {
     setSelections({});
+    pendingSaves.current++;
+    lastLocalEdit.current = Date.now();
     try {
       await api(`/public/projects/${code}/selections`, { method: 'DELETE', body: {} });
     } catch {
       toast(t('error'), 'error');
+    } finally {
+      pendingSaves.current--;
+      lastLocalEdit.current = Date.now();
     }
   };
 
