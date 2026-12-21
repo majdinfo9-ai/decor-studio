@@ -14,7 +14,7 @@
     {
       "binding": "DB",
       "database_name": "decor-studio",
-      "database_id": "d0ad714a-01e5-4a12-ad4c-ce8df2d8a273",
+      "database_id": "1d17f24e-5db0-4c6f-8002-8954a02762fc",
       "migrations_dir": "migrations"
     }
   ],
