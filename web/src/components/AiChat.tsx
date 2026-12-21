@@ -46,7 +46,16 @@ export function AiChat({ placeholder, configured, onSend, onUndo, renderDraft, h
       setTurns((cur) => [...cur, { role: 'assistant', content: r.text || '✓', chips: r.chips, undoId: r.undoId, draft: r.draft }]);
     } catch (err) {
       const code = err instanceof ApiError ? err.code : '';
-      const m = code === 'ai_not_configured' ? t('aiNotConfigured') : code === 'ai_rate_limited' ? t('aiRateLimited') : t('aiUnavailable');
+      const m =
+        code === 'ai_not_configured'
+          ? t('aiNotConfigured')
+          : code === 'ai_rate_limited' || code === 'ai_busy'
+            ? t('aiRateLimited')
+            : code === 'ai_daily_limit'
+              ? t('aiDailyLimit')
+              : code === 'project_approved'
+                ? t('aiProjectApproved')
+                : t('aiUnavailable');
       setTurns((cur) => [...cur, { role: 'assistant', content: m }]);
     } finally {
       setBusy(false);

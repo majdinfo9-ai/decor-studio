@@ -87,7 +87,8 @@ export async function runWorkersAi(
       raw = await (ai as unknown as { run: (m: string, i: unknown) => Promise<unknown> }).run(model, { messages: convo, tools: fnTools, max_tokens: 1200 });
     } catch (e) {
       const msg = (e as Error).message ?? '';
-      if (/neuron|quota|limit|429/i.test(msg)) throw new HttpError(429, 'ai_busy', msg);
+      if (/daily free allocation|neurons/i.test(msg)) throw new HttpError(429, 'ai_daily_limit', msg);
+      if (/quota|limit|429/i.test(msg)) throw new HttpError(429, 'ai_busy', msg);
       throw new HttpError(502, 'ai_unavailable', msg);
     }
     const { text: t, toolCalls } = parseWorkersAiResponse(raw);
