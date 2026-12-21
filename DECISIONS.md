@@ -48,6 +48,8 @@ Choices made while building the MVP where the brief left room, with the reason f
 - **Without `ANTHROPIC_API_KEY`** the app falls back to **Cloudflare Workers AI** (free daily allowance, `@cf/openai/gpt-oss-120b` by default (chosen after testing several free models for reliable tool use in English and Arabic)). It uses the same tools and the same server-side checks; tool results go back to the model as plain text so any Workers AI chat model works. It is less capable than Claude and has no photo assist. With neither available, the AI panel shows "AI not configured." and everything else works.
 - **Files without R2:** when no R2 bucket is bound, uploads are stored in a D1 table (max ~1.9 MB each), so the app runs on accounts without R2 enabled.
 
+- **Realistic view:** image-to-image from a 3D snapshot rather than text-to-image, so the layout and camera stay close to the real design. Gemini is preferred when a key is set (better at keeping the layout); FLUX.2 on Workers AI is the free fallback. Images are not stored; they are returned to the browser for viewing or download.
+
 ## Out of scope (by the brief)
 
 - LiDAR / room scan import (import point: `shared/import.ts`), payments, multi-room projects (the room has its own id and name to allow it later), offline renders.

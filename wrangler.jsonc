@@ -26,6 +26,9 @@
   "vars": {
     "AI_MODEL": "claude-sonnet-5-5",
     "WORKERS_AI_MODEL": "@cf/openai/gpt-oss-120b",
+    "FLUX_MODEL": "@cf/black-forest-labs/flux-2-dev",
+    "GEMINI_IMAGE_MODEL": "gemini-2.5-flash-image",
+    "AI_RENDER_HOURLY_LIMIT": "6",
     "AI_HOURLY_LIMIT_DESIGNER": "60",
     "AI_HOURLY_LIMIT_CUSTOMER": "20"
   },

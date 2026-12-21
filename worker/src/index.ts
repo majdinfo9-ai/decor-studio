@@ -5,6 +5,7 @@ import { loadCatalog, loadSettings } from './lib/data';
 import { HttpError } from './lib/http';
 import { adminRoutes } from './routes/admin';
 import { aiRoutes } from './routes/ai';
+import { renderRoutes } from './routes/render';
 import { authRoutes } from './routes/auth';
 import { fileRoutes } from './routes/files';
 import { projectRoutes } from './routes/projects';
@@ -30,6 +31,7 @@ api.route('/admin', adminRoutes);
 api.route('/projects', projectRoutes);
 api.route('/public', publicRoutes);
 api.route('/files', fileRoutes);
+api.route('/ai/render', renderRoutes);
 api.route('/ai', aiRoutes);
 api.notFound((c) => c.json({ error: 'not_found' }, 404));
 

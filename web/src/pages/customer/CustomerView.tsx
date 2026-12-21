@@ -6,6 +6,7 @@ import type { Catalog, PublicProject, SelectionRef, Selections, Settings, Slot }
 import { ROOM_ELEMENT_ID, selectionKey } from '../../../../shared/types';
 import { AiChat, type ChatTurn } from '../../components/AiChat';
 import { BreakdownTable } from '../../components/Breakdown';
+import { RenderModal, takeSnapshot } from '../../components/RenderModal';
 import { LangToggle, Modal, Spinner, formatDate, useToast } from '../../components/ui';
 import { api, ApiError, fileUrl } from '../../lib/api';
 import { useT } from '../../lib/i18n';
@@ -26,7 +27,9 @@ export default function CustomerView() {
   const [showBreakdown, setShowBreakdown] = useState(false);
   const [showApprove, setShowApprove] = useState(false);
   const [showAi, setShowAi] = useState(false);
+  const [showRender, setShowRender] = useState(false);
   const [aiConfigured, setAiConfigured] = useState<boolean | null>(null);
+  const [canRender, setCanRender] = useState(false);
   const [turns, setTurns] = useState<ChatTurn[]>([]);
   const [saving, setSaving] = useState(0);
   const viewRef = useRef<SceneViewHandle>(null);
@@ -53,6 +56,9 @@ export default function CustomerView() {
     api<{ configured: boolean }>('/ai/status')
       .then((r) => alive && setAiConfigured(r.configured))
       .catch(() => alive && setAiConfigured(false));
+    api<{ engine: string | null }>('/ai/render/status')
+      .then((r) => alive && setCanRender(!!r.engine))
+      .catch(() => {});
     return () => {
       alive = false;
     };
@@ -197,8 +203,27 @@ export default function CustomerView() {
             {t(p)}
           </button>
         ))}
+        {canRender && (
+          <button
+            className="btn-brand btn-sm min-h-10 shadow-sm"
+            onClick={() => {
+              setSelectedId(null);
+              setShowRender(true);
+            }}
+          >
+            ✨ {t('realisticView')}
+          </button>
+        )}
         {/* TODO: optional first-person "walk" mode */}
       </div>
+
+      <RenderModal
+        open={showRender}
+        onClose={() => setShowRender(false)}
+        capture={() => takeSnapshot((sizes) => viewRef.current!.snapshot(sizes))}
+        endpoint={`/ai/render/customer/${code}`}
+        extraBody={{ selections }}
+      />
 
       {readOnly && project.approval && (
         <div className="absolute inset-x-3 top-20 mx-auto max-w-md rounded-2xl bg-emerald-600 p-3 text-center text-sm text-white shadow-lg sm:top-3">

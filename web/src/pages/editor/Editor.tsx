@@ -7,6 +7,7 @@ import { api, ApiError } from '../../lib/api';
 import { useStaff } from '../../lib/auth';
 import { useT } from '../../lib/i18n';
 import { SceneView, type SceneViewHandle } from '../../three/SceneView';
+import { RenderModal, takeSnapshot } from '../../components/RenderModal';
 import { AiPanel, type AiPanelHandle } from './AiPanel';
 import { LibraryPanel } from './LibraryPanel';
 import { PhotosPanel, type Photo } from './PhotosPanel';
@@ -39,9 +40,11 @@ export default function Editor() {
   const [view, setView] = useState<'3d' | '2d'>('3d');
   const [drawing, setDrawing] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [showRender, setShowRender] = useState(false);
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'dirty' | 'error'>('saved');
   const [aiConfigured, setAiConfigured] = useState<boolean | null>(null);
   const [aiPhotos, setAiPhotos] = useState(false);
+  const [canRender, setCanRender] = useState(false);
   const viewRef = useRef<SceneViewHandle>(null);
   const aiRef = useRef<AiPanelHandle>(null);
 
@@ -78,6 +81,9 @@ export default function Editor() {
         setAiPhotos(!!r.photos);
       })
       .catch(() => setAiConfigured(false));
+    api<{ engine: string | null }>('/ai/render/status')
+      .then((r) => setCanRender(!!r.engine))
+      .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId, user]);
 
@@ -210,6 +216,11 @@ export default function Editor() {
               <button className="btn-ghost btn-sm" onClick={() => viewRef.current?.setPreset('top')}>
                 {t('viewTop')}
               </button>
+              {canRender && (
+                <button className="btn-ghost btn-sm" onClick={() => setShowRender(true)}>
+                  ✨ {t('realisticView')}
+                </button>
+              )}
             </>
           )}
           <LangToggle />
@@ -298,6 +309,16 @@ export default function Editor() {
         </aside>
       </div>
 
+      <RenderModal
+        open={showRender}
+        onClose={() => setShowRender(false)}
+        capture={() => {
+          select(null);
+          return new Promise((res) => setTimeout(res, 60)).then(() => takeSnapshot((sizes) => viewRef.current!.snapshot(sizes)));
+        }}
+        endpoint="/ai/render/designer"
+        extraBody={{ projectId: project.id, scene }}
+      />
       <ShareModal open={shareOpen} onClose={() => setShareOpen(false)} code={project.code} />
     </div>
   );

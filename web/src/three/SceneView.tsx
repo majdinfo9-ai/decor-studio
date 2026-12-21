@@ -13,6 +13,42 @@ export type CameraPreset = 'overview' | 'front' | 'top';
 
 export interface SceneViewHandle {
   setPreset: (p: CameraPreset) => void;
+  /** JPEG snapshots of the current view (longest side = each size), without see-through walls or highlights. */
+  snapshot: (sizes: number[]) => Promise<Blob[]>;
+}
+
+type SnapshotFn = (sizes: number[]) => Promise<Blob[]>;
+
+/** Renders one clean frame (faded walls and glow overlays hidden) and copies it at the requested sizes. */
+function Snapshotter({ snapRef }: { snapRef: React.MutableRefObject<SnapshotFn> }) {
+  const { gl, scene, camera } = useThree();
+  snapRef.current = async (sizes) => {
+    const hidden: THREE.Object3D[] = [];
+    scene.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+      const mats = Array.isArray(m) ? m : m ? [m] : [];
+      if (o.visible && mats.some((x) => x.transparent && x.opacity < 0.95 && !(x as THREE.MeshPhysicalMaterial).transmission)) {
+        o.visible = false;
+        hidden.push(o);
+      }
+    });
+    gl.render(scene, camera);
+    const src = gl.domElement;
+    const out = await Promise.all(
+      sizes.map((size) => {
+        const k = size / Math.max(src.width, src.height);
+        const c = document.createElement('canvas');
+        c.width = Math.round(src.width * k);
+        c.height = Math.round(src.height * k);
+        c.getContext('2d')!.drawImage(src, 0, 0, c.width, c.height);
+        return new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('snapshot failed'))), 'image/jpeg', 0.9));
+      }),
+    );
+    hidden.forEach((o) => (o.visible = true));
+    gl.render(scene, camera);
+    return out;
+  };
+  return null;
 }
 
 interface Props {
@@ -164,7 +200,8 @@ export const SceneView = forwardRef<SceneViewHandle, Props>(function SceneView(
   ref,
 ) {
   const presetRef = useRef<(p: CameraPreset) => void>(() => {});
-  useImperativeHandle(ref, () => ({ setPreset: (p) => presetRef.current(p) }), []);
+  const snapRef = useRef<SnapshotFn>(async () => []);
+  useImperativeHandle(ref, () => ({ setPreset: (p) => presetRef.current(p), snapshot: (sizes) => snapRef.current(sizes) }), []);
   const [dragging, setDragging] = useState<{ id: string; offset: [number, number] } | null>(null);
   const b = roomBounds(scene);
   const size = Math.max(b.sx, b.sz, 2);
@@ -267,6 +304,7 @@ export const SceneView = forwardRef<SceneViewHandle, Props>(function SceneView(
           maxDistance={Math.max(25, size * 5)}
         />
         <CameraRig scene={scene} presetRef={presetRef} />
+        <Snapshotter snapRef={snapRef} />
       </Canvas>
     </div>
   );
