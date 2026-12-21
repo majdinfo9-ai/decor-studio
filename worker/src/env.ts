@@ -6,6 +6,9 @@ export interface Env {
   BUCKET?: R2Bucket;
   ASSETS: Fetcher;
   ANTHROPIC_API_KEY?: string;
+  /** Cloudflare Workers AI binding: free fallback when ANTHROPIC_API_KEY is not set. */
+  AI?: Ai;
+  WORKERS_AI_MODEL?: string;
   AI_MODEL?: string;
   AI_HOURLY_LIMIT_DESIGNER?: string;
   AI_HOURLY_LIMIT_CUSTOMER?: string;

@@ -41,7 +41,7 @@ npm run dev                # Worker API on :8787 + Vite on :5173 (proxying /api)
 
 Open http://localhost:5173. To try the production build locally (Worker serving `dist/`): `npm run preview` → http://localhost:8787.
 
-For AI locally, create `.dev.vars` (git-ignored) with `ANTHROPIC_API_KEY=...`.
+AI: with no key the app uses **Cloudflare Workers AI** (free daily allowance, no key; set by the `ai` binding in `wrangler.jsonc`, model in `WORKERS_AI_MODEL`). That binding runs on Cloudflare even in local dev, so run `npx wrangler login` first. To use Claude instead, set the `ANTHROPIC_API_KEY` secret (locally: a git-ignored `.dev.vars` file). Photo assist needs Claude.
 
 ### Demo logins (seed)
 
@@ -71,7 +71,7 @@ Set `SEED_ADMIN_PASSWORD` / `SEED_DESIGNER_PASSWORD` before `npm run seed:gen` t
 ```bash
 npx wrangler login                              # or set CLOUDFLARE_API_TOKEN
 npx wrangler d1 create decor-studio             # copy the database_id into wrangler.jsonc
-npx wrangler r2 bucket create decor-studio-files
+npx wrangler r2 bucket create decor-studio-files  # optional; then uncomment r2_buckets in wrangler.jsonc
 npm run db:migrate:remote
 npm run db:seed:remote
 npx wrangler secret put ANTHROPIC_API_KEY       # optional: without it the AI panel shows "AI not configured."

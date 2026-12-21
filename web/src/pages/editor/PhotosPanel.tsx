@@ -17,6 +17,7 @@ export function PhotosPanel({
   selected,
   setSelected,
   onAssist,
+  canAssist,
 }: {
   projectId: string;
   photos: Photo[];
@@ -24,6 +25,7 @@ export function PhotosPanel({
   selected: string[];
   setSelected: (ids: string[]) => void;
   onAssist: () => void;
+  canAssist: boolean;
 }) {
   const { t } = useT();
   const toast = useToast((s) => s.show);
@@ -77,7 +79,7 @@ export function PhotosPanel({
           );
         })}
       </div>
-      {photos.length > 0 && (
+      {photos.length > 0 && canAssist && (
         <div className="space-y-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-900 ring-1 ring-amber-200">
           <p>{t('photoAssistNote')}</p>
           <button className="btn-brand btn-sm w-full" disabled={selected.length === 0} onClick={onAssist}>

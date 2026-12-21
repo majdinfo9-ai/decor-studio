@@ -41,6 +41,7 @@ export default function Editor() {
   const [shareOpen, setShareOpen] = useState(false);
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'dirty' | 'error'>('saved');
   const [aiConfigured, setAiConfigured] = useState<boolean | null>(null);
+  const [aiPhotos, setAiPhotos] = useState(false);
   const viewRef = useRef<SceneViewHandle>(null);
   const aiRef = useRef<AiPanelHandle>(null);
 
@@ -71,8 +72,11 @@ export default function Editor() {
         setSettings(s.settings);
       })
       .catch(() => toast(t('error'), 'error'));
-    api<{ configured: boolean }>('/ai/status')
-      .then((r) => setAiConfigured(r.configured))
+    api<{ configured: boolean; photos?: boolean }>('/ai/status')
+      .then((r) => {
+        setAiConfigured(r.configured);
+        setAiPhotos(!!r.photos);
+      })
       .catch(() => setAiConfigured(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId, user]);
@@ -279,6 +283,7 @@ export default function Editor() {
                 setPhotos={setPhotos}
                 selected={selectedPhotos}
                 setSelected={setSelectedPhotos}
+                canAssist={aiPhotos}
                 onAssist={() => {
                   setTab('ai');
                   const chosen = photos.filter((p) => selectedPhotos.includes(p.id));

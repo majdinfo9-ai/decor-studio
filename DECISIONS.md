@@ -45,7 +45,8 @@ Choices made while building the MVP where the brief left room, with the reason f
 - **Manual tool loop on the server**, up to 6 rounds per message. Tool calls are applied to a copy of the scene; an invalid call returns an error to the model so it can correct itself.
 - **Photo assist** produces a *draft* (list of actions) that the designer reviews and applies or discards. It never changes the room without that step.
 - **Customer AI** can only call `set_customer_selection` (checked on the server against the slot's allowed options, exactly like a manual pick) and `explain_options`. It can't touch the scene, prices or other projects.
-- **Without `ANTHROPIC_API_KEY`** the AI panel shows "AI not configured." and everything else works.
+- **Without `ANTHROPIC_API_KEY`** the app falls back to **Cloudflare Workers AI** (free daily allowance, `@cf/meta/llama-3.3-70b-instruct-fp8-fast` by default). It uses the same tools and the same server-side checks; tool results go back to the model as plain text so any Workers AI chat model works. It is less capable than Claude and has no photo assist. With neither available, the AI panel shows "AI not configured." and everything else works.
+- **Files without R2:** when no R2 bucket is bound, uploads are stored in a D1 table (max ~1.9 MB each), so the app runs on accounts without R2 enabled.
 
 ## Out of scope (by the brief)
 

@@ -2,6 +2,7 @@
 // validates and applies every action to a scene copy (so later calls see new ids), and
 // returns the validated actions for the client to apply through the same scene ops.
 import Anthropic from '@anthropic-ai/sdk';
+import { DEFAULT_WORKERS_AI_MODEL, runWorkersAi, type ChatMsg } from '../lib/workersAi';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { getWalls, polygonArea } from '../../../shared/geometry';
@@ -300,9 +301,33 @@ async function checkAiQuota(env: Env, projectId: string, role: 'designer' | 'cus
   if ((row?.n ?? 0) >= limit) throw new HttpError(429, 'ai_rate_limited');
 }
 
+/** Claude when a key is set; otherwise the free Workers AI binding; otherwise none. */
+function provider(env: Env): 'claude' | 'workers-ai' | null {
+  if (env.ANTHROPIC_API_KEY) return 'claude';
+  if (env.AI) return 'workers-ai';
+  return null;
+}
+
+function requireAi(env: Env) {
+  if (!provider(env)) throw new HttpError(503, 'ai_not_configured');
+}
+
 function client(env: Env): Anthropic {
   if (!env.ANTHROPIC_API_KEY) throw new HttpError(503, 'ai_not_configured');
   return new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 1 });
+}
+
+function toChatMsgs(messages: MessageParam[]): ChatMsg[] {
+  return messages.map((m) => ({
+    role: m.role,
+    content:
+      typeof m.content === 'string' || !m.content
+        ? (m.content ?? '')
+        : m.content
+            .map((b) => (b.type === 'text' ? b.text : ''))
+            .filter(Boolean)
+            .join('\n'),
+  }));
 }
 
 interface LoopResult {
@@ -318,6 +343,9 @@ async function runLoop(
   messages: MessageParam[],
   execute: (name: string, input: unknown) => { ok: boolean; result: string },
 ): Promise<LoopResult> {
+  if (provider(env) === 'workers-ai') {
+    return runWorkersAi(env.AI!, env.WORKERS_AI_MODEL || DEFAULT_WORKERS_AI_MODEL, system, tools, toChatMsgs(messages), execute, MAX_TURNS);
+  }
   const anthropic = client(env);
   const calls: LoopResult['calls'] = [];
   let text = '';
@@ -383,7 +411,11 @@ function toApiMessages(history: z.infer<typeof chatMessage>[], contextText: stri
   return msgs;
 }
 
-aiRoutes.get('/status', (c) => c.json({ configured: !!c.env.ANTHROPIC_API_KEY }));
+aiRoutes.get('/status', (c) => {
+  const p = provider(c.env);
+  // Photo assist needs a vision model: only the Claude path sends images.
+  return c.json({ configured: !!p, provider: p, photos: p === 'claude' });
+});
 
 aiRoutes.post('/designer', requireStaff, async (c) => {
   const b = await parseJson(
@@ -400,7 +432,8 @@ aiRoutes.post('/designer', requireStaff, async (c) => {
   const project = await c.env.DB.prepare('SELECT * FROM projects WHERE id = ?').bind(b.projectId).first<ProjectRow>();
   if (!project) throw new HttpError(404, 'not_found');
   if (project.status === 'approved') throw new HttpError(409, 'project_approved');
-  client(c.env);
+  requireAi(c.env);
+  if (b.images?.length && provider(c.env) !== 'claude') throw new HttpError(400, 'ai_photos_unsupported');
   await checkAiQuota(c.env, project.id, 'designer');
   const catalog = await loadCatalog(c.env.DB);
 
@@ -438,7 +471,7 @@ aiRoutes.post('/customer/:code', async (c) => {
     z.object({ messages: z.array(chatMessage).min(1).max(30), selections: z.record(z.string(), z.object({ materialId: z.string(), variantId: z.string() })).optional(), lang: z.enum(['en', 'ar']).default('en') }),
   );
   if (b.messages[b.messages.length - 1]!.role !== 'user') throw new HttpError(400, 'last_message_must_be_user');
-  client(c.env);
+  requireAi(c.env);
   await checkAiQuota(c.env, row.id, 'customer');
   const [catalog, saved] = await Promise.all([loadCatalog(c.env.DB), loadSelections(c.env.DB, row.id)]);
   const scene = parseScene(row);
